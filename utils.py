@@ -20,7 +20,10 @@ def pseudonymize(value, key, prefix):
     preceded by prefix and an underscore. The same value and key always give
     the same pseudonym; without the key the original value cannot be recovered.
     """
-    raise NotImplementedError("TODO: pseudonymize")
+    value = str(value).encode("utf-8")
+    digested_value = hmac.new(key, value, hashlib.sha256).hexdigest()
+
+    return f"{prefix}_{digested_value[:8]}"
 
 
 INTERNAL_NETWORKS = [ipaddress.ip_network(n) for n in (
