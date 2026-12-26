@@ -1,0 +1,36 @@
+Dec 11 14:00:00 cerberus-ids sshd[1000]: Failed password for root from 203.0.113.50 port 40000 ssh2
+Dec 11 14:00:04 cerberus-ids sshd[1001]: Failed password for invalid user admin from 203.0.113.50 port 40001 ssh2
+Dec 11 14:00:08 cerberus-ids sshd[1002]: Failed password for root from 203.0.113.50 port 40002 ssh2
+Dec 11 14:00:12 cerberus-ids sshd[1003]: Failed password for invalid user admin from 203.0.113.50 port 40003 ssh2
+Dec 11 14:00:16 cerberus-ids sshd[1004]: Failed password for root from 203.0.113.50 port 40004 ssh2
+Dec 11 14:00:20 cerberus-ids sshd[1005]: Failed password for invalid user admin from 203.0.113.50 port 40005 ssh2
+Dec 11 14:00:24 cerberus-ids sshd[1006]: Failed password for root from 203.0.113.50 port 40006 ssh2
+Dec 11 14:00:28 cerberus-ids sshd[1007]: Failed password for invalid user admin from 203.0.113.50 port 40007 ssh2
+Dec 11 14:01:00 cerberus-ids sshd[1029]: Accepted password for jsilva from 10.0.0.25 port 50100 ssh2
+Dec 11 14:01:01 cerberus-ids sshd[1030]: pam_unix(sshd:session): session opened for user jsilva(uid=1001) by (uid=0)
+#### corrupted line ####
+Dec 11 14:02:00 cerberus-ids sshd[1031]: Invalid user admin from 203.0.113.50 port 40100
+Dec 11 14:02:05 cerberus-ids sshd[1032]: Connection closed by authenticating user root 203.0.113.50 port 40101 [preauth]
+Dec 11 14:05:00 cerberus-ids sshd[1008]: Failed password for jsilva from 10.0.0.25 port 50000 ssh2
+Dec 11 14:05:12 cerberus-ids sshd[1009]: Failed password for jsilva from 10.0.0.25 port 50001 ssh2
+Dec 11 14:05:24 cerberus-ids sshd[1010]: Failed password for jsilva from 10.0.0.25 port 50002 ssh2
+Dec 11 14:05:36 cerberus-ids sshd[1011]: Failed password for jsilva from 10.0.0.25 port 50003 ssh2
+Dec 11 14:05:48 cerberus-ids sshd[1012]: Failed password for jsilva from 10.0.0.25 port 50004 ssh2
+Dec 11 14:10:00 cerberus-ids sshd[1013]: Failed password for invalid user oracle from 198.51.100.7 port 41000 ssh2
+Dec 11 14:12:00 cerberus-ids sshd[1014]: Failed password for invalid user oracle from 198.51.100.7 port 41001 ssh2
+Failed password for root from 203.0.113.99 port 1 ssh2
+Dec 11 14:14:00 cerberus-ids sshd[1015]: Failed password for invalid user oracle from 198.51.100.7 port 41002 ssh2
+Dec 11 14:16:00 cerberus-ids sshd[1016]: Failed password for invalid user oracle from 198.51.100.7 port 41003 ssh2
+Dec 11 14:18:00 cerberus-ids sshd[1017]: Failed password for invalid user oracle from 198.51.100.7 port 41004 ssh2
+Dec 11 14:20:00 cerberus-ids sshd[1018]: Failed password for invalid user oracle from 198.51.100.7 port 41005 ssh2
+
+Dec 11 14:30:00 cerberus-ids sshd[1019]: Failed publickey for deploy from 192.0.2.44 port 42000 ssh2: RSA SHA256:abc
+Dec 11 14:30:12 cerberus-ids sshd[1020]: Failed publickey for deploy from 192.0.2.44 port 42001 ssh2: RSA SHA256:abc
+Dec 11 14:30:24 cerberus-ids sshd[1021]: Failed publickey for deploy from 192.0.2.44 port 42002 ssh2: RSA SHA256:abc
+Dec 11 14:30:36 cerberus-ids sshd[1022]: Failed publickey for deploy from 192.0.2.44 port 42003 ssh2: RSA SHA256:abc
+Dec 11 14:30:48 cerberus-ids sshd[1023]: Failed publickey for deploy from 192.0.2.44 port 42004 ssh2: RSA SHA256:abc
+Dec 11 14:31:00 cerberus-ids sshd[1024]: Failed publickey for deploy from 192.0.2.44 port 42005 ssh2: RSA SHA256:abc
+Dec 11 14:40:00 cerberus-ids sshd[1025]: Failed password for root from 2001:db8::10 port 43000 ssh2
+Dec 11 14:40:03 cerberus-ids sshd[1026]: Failed password for root from 2001:db8::10 port 43001 ssh2
+Dec 11 14:40:06 cerberus-ids sshd[1027]: Failed password for root from 2001:db8::10 port 43002 ssh2
+Dec 11 14:40:09 cerberus-ids sshd[1028]: Failed password for root from 2001:db8::10 port 43003 ssh2
