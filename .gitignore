@@ -13,7 +13,7 @@ venv/
 
 # Python
 __pycache__/
-*.py
+
 
 run.ps1
 correr_testes.ps1
