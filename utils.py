@@ -78,7 +78,14 @@ def report_filename(tool, fmt, now=None):
     now is a datetime (defaults to the current local time); fmt is 'json' or
     'csv'. Raise ValueError for any other format.
     """
-    raise NotImplementedError("TODO: report_filename")
+    if fmt not in ("json", "csv"):
+        raise ValueError(f"Format {fmt} is not valid")
+
+    if now is None:
+        now = datetime.now()
+
+    now = now.strftime("%Y%m%d_%H%M%S")
+    return f"{tool}_{now}.{fmt}"
 
 
 def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
