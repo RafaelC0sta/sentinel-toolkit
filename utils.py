@@ -97,4 +97,12 @@ def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
     with the same name already exists (two reports in the same second), add
     '_2', '_3', ... before the extension instead of overwriting it.
     """
-    raise NotImplementedError("TODO: save_report")
+    os.makedirs(reports_dir, exist_ok=True)
+    file_name = report_filename(tool, fmt, now)
+    f_path = os.path.join(reports_dir, file_name)
+
+    with open(f_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+    return f_path
+
