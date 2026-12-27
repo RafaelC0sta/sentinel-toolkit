@@ -38,7 +38,16 @@ def is_internal_ip(value):
 
     Return False for any other address and for text that is not an IP address.
     """
-    raise NotImplementedError("TODO: is_internal_ip")
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+
+    for network in INTERNAL_NETWORKS:
+        if ip in network:
+            return True
+
+    return False
 
 
 def pseudonymize_records(records, key):
@@ -50,7 +59,17 @@ def pseudonymize_records(records, key):
     - all other fields are copied unchanged.
     The original list and dictionaries must not be modified.
     """
-    raise NotImplementedError("TODO: pseudonymize_records")
+    result = []
+    for entry in records:
+        new_entry = dict(entry)
+        for field, value in entry.items():
+            if field in USER_FIELDS:
+                new_entry[field] = pseudonymize(value, key, "USR")
+            elif field in IP_FIELDS and is_internal_ip(value):
+                new_entry[field] = pseudonymize(value, key, "IP")
+        result.append(new_entry)
+    return result
+
 
 
 def report_filename(tool, fmt, now=None):
