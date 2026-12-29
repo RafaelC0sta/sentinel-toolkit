@@ -48,9 +48,28 @@ def get_key():
     return os.urandom(32)
 
 
+##### HELPPER FUNCTIONS 
+
+def ask_host():
+    pass
+
+
+def ask_ports():
+    """Ask for ports until the user types a valid specification."""
+    while True:
+        text = input("Ports (e.g 22, 80, 443 or 1-65535): ")
+        try:
+            return portscan.parse_ports(text)
+        except ValueError as error:
+            print(error)
+
+
+##### END HELPPER FUNCTIONS 
+
+
 def do_scan(state):
     hosts = portscan.expand_targets(input("Host, IP or CIDR range: "))
-    ports = portscan.parse_ports(input("Ports (e.g. 22,80,443 or 1-1024): "))
+    ports = ask_ports()
     timeout = float(input(f"Timeout in seconds (e.g. {DEFAULT_TIMEOUT}): "))
     print(f"Scanning {len(hosts)} host(s) x {len(ports)} port(s)...")
     results = portscan.scan(hosts, ports, timeout)
@@ -63,7 +82,7 @@ def do_scan(state):
 
 def do_audit(state):
     baseline = portscan.load_baseline(input("Baseline file (JSON): "))
-    ports = portscan.parse_ports(input("Ports (e.g. 22,80,443 or 1-1024): "))
+    ports = ask_ports()
     results = portscan.scan(list(baseline), ports, DEFAULT_TIMEOUT)
     report = portscan.compare_baseline(results, baseline)
     for host, diff in report.items():
