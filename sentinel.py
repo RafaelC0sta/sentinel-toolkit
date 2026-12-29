@@ -84,6 +84,24 @@ def ask_timeout():
             print(error)
 
 
+def ask_baseline():
+    """Ask for the baseline file until the user types a valid file""" 
+    while True:
+        path = input("Baseline file (JSON): ")
+        try:
+            return portscan.load_baseline(path)
+        except (ValueError, OSError) as error:
+            print(error)
+
+
+def save_results(records, tool, state):
+    """Save records to the reports folder and show where."""
+    if state["pseudo"]:
+        records = utils.pseudonymize_records(records, state["key"])
+    path = utils.save_report(records, tool, "json")
+    print(f"Report saved to {path}")
+
+
 ##### END HELPER FUNCTIONS 
 
 
@@ -97,18 +115,25 @@ def do_scan(state):
         if item["state"] == "open":
             print(f"  {item['host']}:{item['port']} open  {item['banner'][:60]}")
     print(f"{sum(r['state'] == 'open' for r in results)} open port(s).")
-    # TODO: save the report
+    save_results(results, "portscan_scan", state)
 
 
 def do_audit(state):
-    baseline = portscan.load_baseline(input("Baseline file (JSON): "))
+    baseline = ask_baseline()
     ports = ask_ports()
     results = portscan.scan(list(baseline), ports, DEFAULT_TIMEOUT)
     report = portscan.compare_baseline(results, baseline)
+    records = []
     for host, diff in report.items():
         status = "OK" if not diff["unexpected_open"] and not diff["expected_but_closed"] else "DEVIATION"
         print(f"  {host}: {status} {diff}")
-    # TODO: save the report
+        records.append({
+            "host": host,
+            "status": status,
+            "unexpected_open": diff["unexpected_open"],
+            "expected_but_closed": diff["expected_but_closed"],
+        })
+    save_results(records, "portscan_baseline", state)
 
 
 def do_tls(state):
@@ -175,20 +200,29 @@ def main():
                "6": do_baseline, "7": do_check, "8": do_manifest}
     while True:
         print(MENU.format(state="ON" if state["pseudo"] else "OFF"))
-        choice = input("Option: ").strip()
-        match choice:
-            case "0":
-                print("Bye.")
-                break
-            case "9":
-                state["pseudo"] = not state["pseudo"]
-            case _ if choice in actions:
-                try:
-                    actions[choice](state)
-                except NotImplementedError:
-                    print("This function is not implemented yet.")
-            case _:
-                print("Invalid option.")
+        try:
+            choice = input("Option: ").strip()
+            match choice:
+                case "0":
+                    print("Bye.")
+                    break
+                case "9":
+                    state["pseudo"] = not state["pseudo"]
+                case _ if choice in actions:
+                    try:
+                        actions[choice](state)
+                    except NotImplementedError:
+                        print("This function is not implemented yet.")
+                case _:
+                    print("Invalid option.")
+        except KeyboardInterrupt:
+            print("\nUser cancelled.")
+        except EOFError:
+            print("\nInput Closed. Bye")
+            break
+        except (OSError, ValueError) as error:
+            print(error)
+        
 
 
 if __name__ == "__main__":
