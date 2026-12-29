@@ -103,6 +103,7 @@ def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
             raise ValueError("Data must be a list")
         if not data:
             raise ValueError("Data is empty")
+        safe_csv = protect_csv(data)
 
     os.makedirs(reports_dir, exist_ok=True)
     file_name = report_filename(tool, fmt, now)
@@ -120,7 +121,6 @@ def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
         with open(f_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
     elif fmt == "csv":
-        safe_csv = protect_csv(data)
         with open(f_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=(list(data[0].keys())))
             writer.writeheader()
@@ -138,7 +138,7 @@ def protect_csv(data):
 
     safe_rows=[]
     for row in data:
-        if not all(isinstance(row, dict) for row in data):
+        if not isinstance(row, dict):
             raise ValueError(f"Row is not a dictionary: {row}")
         
         safe_row={}
