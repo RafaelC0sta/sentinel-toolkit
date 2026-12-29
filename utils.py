@@ -98,6 +98,12 @@ def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
     '_2', '_3', ... before the extension instead of overwriting it.
     """
 
+    if fmt=="csv":
+        if not isinstance(data, list):
+            raise ValueError("Data must be a list")
+        if not data:
+            raise ValueError("Data is empty")
+
     os.makedirs(reports_dir, exist_ok=True)
     file_name = report_filename(tool, fmt, now)
     f_path = os.path.join(reports_dir, file_name)
@@ -110,8 +116,37 @@ def save_report(data, tool, fmt="json", reports_dir=REPORTS_DIR, now=None):
         f_path = os.path.join(reports_dir, new_f_name)
         counter += 1
 
-    with open(f_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+    if fmt == "json":
+        with open(f_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    elif fmt == "csv":
+        safe_csv = protect_csv(data)
+        with open(f_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=(list(data[0].keys())))
+            writer.writeheader()
+            writer.writerows(safe_csv)
 
     return f_path
 
+
+def protect_csv(data):
+    """Protects the data inside the csv file against formula injection.
+
+    Returns a copy of data (list of dictionaries) where text values starting with =, +, - or @ get a single quote
+    to prevent formula injection in spreadsheets
+    """
+
+    safe_rows=[]
+    for row in data:
+        if not all(isinstance(row, dict) for row in data):
+            raise ValueError(f"Row is not a dictionary: {row}")
+        
+        safe_row={}
+        for key, value in row.items():
+            if isinstance(value, str) and value.startswith(("=", "+", "-", "@")):
+                safe_row[key] = "'" + value
+            else:
+                safe_row[key] = value
+        safe_rows.append(safe_row)
+    return safe_rows
+    
