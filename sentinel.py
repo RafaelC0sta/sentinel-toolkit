@@ -24,6 +24,7 @@ import utils
 FIM_BASELINE = "fim_baseline.json"
 FIM_LOG = "sentinel_fim.log"
 DEFAULT_TIMEOUT = 1.0
+MAX_TIMEOUT = 30.0
 MENU = """
 =========== SENTINEL TOOLKIT ===========
  1 - Port scan                     (T1)
@@ -48,10 +49,16 @@ def get_key():
     return os.urandom(32)
 
 
-##### HELPPER FUNCTIONS 
+##### HELPER FUNCTIONS 
 
-def ask_host():
-    pass
+def ask_hosts():
+    """Ask for hosts until the user types a valid specification."""
+    while True:
+        text = input("Host, IP or CIDR range: ")
+        try:
+            return portscan.expand_targets(text)
+        except ValueError as error:
+            print(error)
 
 
 def ask_ports():
@@ -64,13 +71,26 @@ def ask_ports():
             print(error)
 
 
-##### END HELPPER FUNCTIONS 
+def ask_timeout():
+    """Ask for a timeout in seconds until the user types a valid specification."""
+    while True:
+        text = input(f"Timeout in seconds (e.g. {DEFAULT_TIMEOUT}): ")
+        try:
+            value = float(text)
+            if not (0 < value <= MAX_TIMEOUT):
+                raise ValueError(f"Invalid Timeout: {value}")
+            return value
+        except ValueError as error:
+            print(error)
+
+
+##### END HELPER FUNCTIONS 
 
 
 def do_scan(state):
-    hosts = portscan.expand_targets(input("Host, IP or CIDR range: "))
+    hosts = ask_hosts()
     ports = ask_ports()
-    timeout = float(input(f"Timeout in seconds (e.g. {DEFAULT_TIMEOUT}): "))
+    timeout = ask_timeout()
     print(f"Scanning {len(hosts)} host(s) x {len(ports)} port(s)...")
     results = portscan.scan(hosts, ports, timeout)
     for item in results:
