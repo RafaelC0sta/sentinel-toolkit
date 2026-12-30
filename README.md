@@ -2,326 +2,246 @@
 
 Team: Luka Lupasciuc and Rafael Costa
 
-Python security toolkit for Phase 2 of the CERBERUS Eagle project. It is intended for the
-project's closed training lab only.
+Sentinel is a small Python security toolkit with a text menu. We built it for Phase 2 of the CERBERUS
+Eagle project, and it is meant for the students and trainers who work in that lab.
 
-Current status: T1 (`portscan.py`) is implemented. The other modules are still in progress.
+**Use it only inside the project lab or against `127.0.0.1`.** Scanning other people's systems without
+authorisation may be a crime (Lei n.º 109/2009). The program does not check whether a target belongs to
+the lab.
 
-## 1. Purpose of each tool
+## 1. Requirements and installation
 
-| Module | Tool | Purpose | Status |
-|---|---|---|---|
-| `portscan.py` | T1 | TCP connect scan, banner grabbing, audit against a baseline | Implemented |
-| `tlsaudit.py` | T2 | TLS versions, certificate checks, Server header | Not implemented |
-| `logwatch.py` | T3 | SSH auth logs and Suricata `eve.json`, sliding-window brute-force detection | Not implemented |
-| `fim.py` | T4 | SHA-256 file integrity baseline, change detection, evidence manifest | Not implemented |
-| `utils.py` | - | Pseudonymisation (HMAC) and report saving | Not implemented |
-| `sentinel.py` | - | Menu (the only module that uses `input()` and `print()`) | Starting version |
+- Python 3.11 or later.
+- No packages to install, we only use the standard library.
+- The `SENTINEL_KEY` environment variable, used to create the pseudonyms.
+
+Copy the project, open a terminal in the `sentinel` folder and set the key with your own secret.
+Never write the real key in code, in this file or in Git.
+
+PowerShell:
+
+```powershell
+$env:SENTINEL_KEY = "choose-a-long-secret"
+```
+
+Bash:
+
+```bash
+export SENTINEL_KEY="choose-a-long-secret"
+```
+
+This only lasts until the terminal is closed.
+
+## 2. How to run
+
+```powershell
+py sentinel.py
+```
+
+On Linux and macOS, use `python3` instead of `py` here and in the other commands.
+
+| Option | What it does |
+|---|---|
+| 1 | Port scan: asks for target, ports and timeout |
+| 2 | Port audit: asks for a baseline file and ports |
+| 3 to 8 | T2, T3 and T4 (not implemented yet) |
+| 9 | Turns pseudonymisation on or off in the saved reports |
+| 0 | Exit |
+
+Options 1 and 2 save a JSON report in `reports/`.
+
+## 3. Tools
 
 ### T1 - Port scanner (`portscan.py`)
 
-Finds open TCP ports, reads the banner a service sends, and compares the result with the list of
-ports that should be open.
+Tries a TCP connection to each port, reads the banner if the service sends one, and compares the open
+ports with a baseline.
 
 | Function | What it does |
 |---|---|
-| `normalized_port(text)` | Converts text to a port number between 1 and 65535 |
-| `parse_ports(spec)` | Converts a port specification into a sorted list of unique ports |
-| `is_valid_hostname(domain)` | Checks the length and the characters of a host name |
-| `expand_targets(target)` | Converts an IP address, host name or CIDR range into a list of hosts |
-| `grab_banner(sock, timeout)` | Reads up to `BANNER_SIZE` (1024) bytes from a connected socket and returns them as text |
-| `scan_port(host, port, timeout=1.0)` | Tries one TCP connection and returns the result |
-| `scan(targets, ports, timeout=1.0)` | Scans every port of every host, in the order given |
-| `open_ports(results)` | Groups the open ports by host: `{host: [ports]}` |
-| `load_baseline(path)` | Reads and validates a baseline JSON file |
-| `compare_baseline(results, baseline)` | Lists the differences between a scan and the baseline |
+| `normalized_port` | Converts text to a port number and validates it |
+| `parse_ports` | Converts `22,80,8000-8010` into a sorted list of ports |
+| `is_valid_hostname` | Checks the length and characters of a host name |
+| `expand_targets` | Converts an IP address, host name or CIDR range into a list of hosts |
+| `grab_banner` | Reads up to 1024 bytes from an open connection |
+| `scan_port` | Tests one port |
+| `scan` | Tests every port of every host, in order |
+| `open_ports` | Groups the open ports by host |
+| `load_baseline` | Reads and checks the baseline file |
+| `compare_baseline` | Lists the differences between a scan and the baseline |
 
-**Input formats**
+Each result has `host`, `port`, `state` and `banner`. The state is one of these:
 
-| Input | Accepted | Rejected with `ValueError` |
-|---|---|---|
-| Ports | `80`, `22,80,443`, `1-1024`, `20-25,80,8000-8010`; spaces are ignored | empty text, `0`, `65536`, `100-10`, `22,,80`, `abc` |
-| Targets | one IPv4 or IPv6 address, one host name, or one CIDR range such as `10.0.0.0/30` | empty text, `10.0.0.5/24`, `999.1.1.1`, `a,b`, ranges with more than `MAX_HOSTS` (1024) addresses |
+| State | Meaning |
+|---|---|
+| `open` | The connection was accepted |
+| `closed` | The connection was refused |
+| `filtered` | No answer within the timeout |
+| `error` | Any other network error, such as an unknown host |
 
-**Result format**
-
-`scan_port` returns a dictionary and `scan` returns a list of them:
-
-| Key | Type | Content |
-|---|---|---|
-| `host` | text | Host as given |
-| `port` | integer | Port number |
-| `state` | text | `open`, `closed`, `filtered` or `error` |
-| `banner` | text | Text sent by the service; `""` if it sent nothing or the port is not open |
-
-- `open`: the connection was accepted.
-- `closed`: the connection was refused.
-- `filtered`: there was no answer within the timeout.
-- `error`: any other network error, for example an unknown host or an unreachable network.
-
-**Baseline JSON**
-
-An object that maps each host to the list of ports expected to be open:
-
-```json
-{
-  "127.0.0.1": [8000, 8001]
-}
-```
-
-See also `tests/fixtures/baseline_example.json`. Invalid JSON, or content that is not an object of
-integer lists, raises `ValueError`. A file that cannot be opened raises `OSError`.
-
-`compare_baseline` returns two sorted lists for each host in the baseline:
-
-- `unexpected_open`: ports that are open but not in the baseline.
-- `expected_but_closed`: ports in the baseline that were scanned and are not open.
-
-### T2 - TLS and service auditor (`tlsaudit.py`)
-
-TLS versions, certificate checks, Server header.
-
-<!-- TODO: completar quando implementado -->
-
-### T3 - Log analyser (`logwatch.py`)
-
-SSH auth logs and Suricata `eve.json`, sliding-window brute-force detection.
-
-<!-- TODO: completar quando implementado -->
-
-### T4 - File integrity monitor (`fim.py`)
-
-SHA-256 file integrity baseline, change detection, evidence manifest.
-
-<!-- TODO: completar quando implementado -->
-
-### Shared helpers (`utils.py`)
-
-Pseudonymisation (HMAC) and report saving.
-
-<!-- TODO: completar quando implementado -->
-
-### Main program (`sentinel.py`)
-
-Menu (the only module that uses `input()` and `print()`).
-
-<!-- TODO: completar quando implementado -->
-
-## 2. Requirements and installation
-
-- Python 3.11 or later.
-- No packages to install: the toolkit imports only the Python standard library.
-
-<!-- TODO: Python versions and operating systems officially tested by the team -->
-
-1. Copy or unzip the project and open a terminal in the `sentinel` folder.
-2. Check the Python version:
-
-   ```bash
-   python3 --version      # Linux / macOS
-   py --version           # Windows
-   ```
-
-3. Set the `SENTINEL_KEY` environment variable, replacing the example text with your own secret.
-   Never write the real key in code, in this file or in Git.
-
-   Linux / macOS:
-
-   ```bash
-   export SENTINEL_KEY="choose-a-long-secret"
-   ```
-
-   Windows (cmd):
-
-   ```bat
-   set SENTINEL_KEY=choose-a-long-secret
-   ```
-
-   Windows (PowerShell):
-
-   ```powershell
-   $env:SENTINEL_KEY = "choose-a-long-secret"
-   ```
-
-These commands set the key for the current terminal only. Without it, the program shows a warning
-and uses a random key for the session. T1 does not use the key.
-
-## 3. How to run
-
-From the `sentinel` folder:
-
-```bash
-python3 sentinel.py      # Linux / macOS
-py sentinel.py           # Windows
-```
-
-The options available today are:
-
-| Option | Asks for | Shows |
-|---|---|---|
-| 1 - Port scan | target, ports, timeout in seconds | open ports and the first 60 characters of each banner |
-| 2 - Port audit against baseline | baseline file, ports | `OK` or `DEVIATION` for each host in the baseline |
-| 0 - Exit | - | - |
-
-Option 2 always uses a timeout of 1 second.
-
-T1 can also be used from Python, as shown in the next section.
-
-## 4. Example output
-
-All the output below comes from real runs on Windows against `127.0.0.1`.
-
-First, start a local test server in another terminal, in a folder without private files. The
-`--bind` option keeps it unreachable from other computers:
-
-```bash
-python3 -m http.server 8000 --bind 127.0.0.1      # Linux / macOS
-py -m http.server 8000 --bind 127.0.0.1           # Windows
-```
-
-### Menu option 1: port scan
-
-Input: target `127.0.0.1`, ports `8000-8001`, timeout `3`.
-
-```text
-Scanning 1 host(s) x 2 port(s)...
-  127.0.0.1:8000 open  
-1 open port(s).
-```
-
-There is no banner because an HTTP server waits for a request before it sends anything.
-
-### Menu option 2: audit against a baseline
-
-Input: ports `8000-8001` and a baseline file with this content:
+The baseline is a JSON file with the ports that should be open on each host:
 
 ```json
 {"127.0.0.1": [8001]}
 ```
 
+The audit returns two lists per host: `unexpected_open` (open but not in the baseline) and
+`expected_but_closed` (in the baseline, tested, and not open).
+
+### T2 - TLS and service auditor (`tlsaudit.py`)
+
+TODO (colega)
+
+### T3 - Log analyser (`logwatch.py`)
+
+TODO (colega)
+
+### T4 - File integrity monitor (`fim.py`)
+
+TODO (colega)
+
+### Shared helpers (`utils.py`)
+
+`pseudonymize_records` replaces user names and internal IP addresses with pseudonyms, without changing
+the original records. `save_report` writes a JSON or CSV file and returns its path. The menu only uses
+JSON.
+
+### Main program (`sentinel.py`)
+
+Shows the menu, asks for the input, calls the modules and saves the reports. It is the only file that
+uses `input()` and `print()`.
+
+## 4. Example output
+
+We ran these on Windows against `127.0.0.1`, with a test web server in another terminal. Start it in an
+empty folder:
+
+```powershell
+py -m http.server 8000 --bind 127.0.0.1
+```
+
+**Option 1**, with target `127.0.0.1`, ports `8000-8001` and timeout `3`:
+
+```text
+Scanning 1 host(s) x 2 port(s)...
+  127.0.0.1:8000 open  
+1 open port(s).
+Report saved to reports\portscan_scan_20261230_105946.json
+```
+
+The banner is empty because an HTTP server waits for the client to speak first. The saved report:
+
+```json
+[
+  {
+    "host": "127.0.0.1",
+    "port": 8000,
+    "state": "open",
+    "banner": ""
+  },
+  {
+    "host": "127.0.0.1",
+    "port": 8001,
+    "state": "closed",
+    "banner": ""
+  }
+]
+```
+
+**Option 2**, with the baseline from section 3 and ports `8000-8001`:
+
 ```text
   127.0.0.1: DEVIATION {'unexpected_open': [8000], 'expected_but_closed': [8001]}
+Report saved to reports\portscan_baseline_20261230_105948.json
 ```
 
-### From Python, with a service that sends a banner
+**Option 1 with pseudonymisation on**, port `8000` only. The screen still shows the IP address, but the
+report does not:
 
-This script uses the small banner server from `tests/helpers.py`. Run it from the `sentinel` folder:
-
-```python
-import sys
-
-sys.path[:0] = [".", "tests"]
-import helpers
-import portscan
-
-server = helpers.BannerServer(b"220 test-banner ready\r\n")
-print(portscan.scan_port("127.0.0.1", server.port, 1.0))
-server.close()
-
-for result in portscan.scan(["127.0.0.1"], portscan.parse_ports("8000-8001"), 3.0):
-    print(result)
+```json
+[
+  {
+    "host": "IP_fa780fbe",
+    "port": 8000,
+    "state": "open",
+    "banner": ""
+  }
+]
 ```
-
-```text
-{'host': '127.0.0.1', 'port': 35141, 'state': 'open', 'banner': '220 test-banner ready'}
-{'host': '127.0.0.1', 'port': 8000, 'state': 'open', 'banner': ''}
-{'host': '127.0.0.1', 'port': 8001, 'state': 'closed', 'banner': ''}
-```
-
-The first port number is chosen by the system and changes in every run.
 
 ## 5. How to run the tests
 
-Run every command from the `sentinel` folder. On Windows, use `py` instead of `python3`.
-
-All acceptance tests, and the team's own tests:
-
-```bash
-python3 -m unittest discover -s tests -v
-python3 -m unittest discover -s my_tests -v
-```
-
-To run a single module or class from `tests/`, first add that folder to `PYTHONPATH`. Without it,
-Python fails with `No module named 'helpers'`.
-
-Linux / macOS:
-
-```bash
-export PYTHONPATH=tests
-python3 -m unittest tests.test_portscan -v
-python3 -m unittest tests.test_portscan.TestParsePorts -v
-```
-
-Windows (PowerShell):
+From the `sentinel` folder:
 
 ```powershell
-$env:PYTHONPATH = "tests"
-py -m unittest tests.test_portscan -v
-py -m unittest tests.test_portscan.TestParsePorts -v
+py -m unittest discover -s tests -v
+py -m unittest discover -s my_tests -v
 ```
 
-On Windows cmd, use `set PYTHONPATH=tests`.
+`tests/` has the acceptance tests we were given and `my_tests/` has ours. If you run a single module and
+Python says `No module named 'helpers'`, set `PYTHONPATH` first:
 
-The tests of T2, T3, T4 and `utils.py` currently fail with `NotImplementedError`. On Windows, two T1
-tests (`test_closed` and `test_scan_order`) also fail, for the reason explained in the next section.
-Both pass on Linux and macOS.
+```powershell
+$env:PYTHONPATH="tests"
+py -m unittest tests.test_portscan -v
+```
 
-## 6. Known limitations
+For now, the T2, T3 and T4 tests fail with `NotImplementedError`. On Windows, `test_closed` and
+`test_scan_order` also fail (see section 7).
 
-These limitations refer to T1 and to the menu options that use it.
+## 6. Decisions we made
 
-**Authorised use only**
+**`portscan.py`**
 
-- Use the scanner only on systems inside the project lab. Scanning third-party systems without
-  authorisation may be a criminal offence (Lei n.º 109/2009). The program does not check whether a
-  target belongs to the lab.
+- **Ports:** only ASCII digits. `80-80` is valid, `100-10` is not. Spaces are ignored. We check that each
+  port is between 1 and 65535 before expanding a range.
+- **CIDR ranges:** strict, so `10.0.0.5/24` is an error. The limit is 1024 addresses (`MAX_HOSTS`), checked
+  before expanding: `/22` passes, `/21` does not. A `/31` gives both addresses; a `/32` or `/128` gives one.
+- **Host names:** letters, digits, `-` and `_`, up to 63 characters per part and 253 in total. A part cannot
+  start or end with `-`. The last part cannot be only digits, which is how we reject `999.1.1.1`. We accept
+  `_` even though it is not standard in host names.
+- **Baseline:** `true` is rejected, because Python would treat it as the number 1. Invalid JSON or a wrong
+  format gives `ValueError`. A missing file, a folder or a file without permission gives `OSError`.
+- **Comparison:** only hosts in the baseline and ports we really tested count. `closed`, `filtered` and
+  `error` all mean "not open".
+- **States:** only a refused connection is `closed`. A connection reset is `error`.
 
-**Scan results**
+**`utils.py`**
 
-- **Closed ports on Windows:** a connection to a closed local port is refused only after about 2
-  seconds (measured: 2.02 s). With a shorter timeout the port appears as `filtered` instead of
-  `closed`. This is why `test_closed` and `test_scan_order` fail on Windows; the team confirmed that
-  both pass on Linux and macOS. Use a timeout of 3 seconds or more to tell the two states apart;
-  menu option 2 cannot do this, because its timeout is fixed at 1 second.
-- **TCP connect only:** there is no UDP scan and no SYN scan.
-- **Sequential scan:** ports are tested one at a time. Large scans of hosts that do not answer take
-  about hosts x ports x timeout.
-- **Timeout per step:** the timeout applies to each address of a host name and again to the banner. An
-  open port that sends nothing takes one extra timeout. Name resolution is not limited by the timeout.
-- **`expected_but_closed` means "not open":** it also includes ports that are `filtered` or `error`.
-- **Ports not scanned are not reported:** a baseline port outside the scanned list is ignored.
+- **Pseudonyms:** the first 8 hex characters of an HMAC-SHA256, with the prefix `USR_` or `IP_`. We convert
+  the value with `str()` first, so values that are not text do not crash it.
+- **What is replaced:** `user` always, IP fields only when the address is internal. Public addresses and
+  host names stay the same.
+- **File names:** `<tool>_<YYYYMMDD_HHMMSS>.<json|csv>`. We never overwrite a report, we add `_2`, `_3` and
+  so on.
+- **CSV:** we check that the data is a list of dictionaries before creating anything. Text that starts with
+  `=`, `+`, `-` or `@` gets a `'` in front, so a spreadsheet does not run it as a formula. Numbers are not
+  changed. A row with keys that the first row does not have gives `ValueError` (this comes from
+  `DictWriter`), and by then the file already exists, incomplete.
 
-**Targets and host names**
+**`sentinel.py`**
 
-- **One target at a time:** lists such as `a,b` are rejected. Ranges such as `10.0.0.1-5` are not
-  expanded: that text is accepted as a host name.
-- **Range size:** a CIDR range can have at most 1024 addresses (`MAX_HOSTS`), so `/22` is the largest
-  IPv4 range. The limit applies to each range, not to the total number of connections.
-- **Strict CIDR:** a range with host bits set, such as `10.0.0.5/24`, is rejected. Use `10.0.0.0/24`.
-- **Host names:** only ASCII letters, digits, `-`, `_` and dots are accepted. `_` is allowed although it
-  is not valid in standard host names. A name whose last part is a number is rejected, which includes
-  badly written addresses such as `999.1.1.1`.
-- **DNS:** `expand_targets` returns a host name as it was written, without resolving it. The system
-  resolves it when connecting, and the result does not show which IP address was used.
+- **Input:** in options 1 and 2, each question repeats until the answer is valid. The timeout must be above
+  0 and at most 30 seconds (`MAX_TIMEOUT`); `nan` and `inf` are rejected.
+- **Reports:** option 1 saves every result, not only the open ports. Option 2 saves the host, the status
+  (`OK` or `DEVIATION`) and the two lists, and always uses a timeout of 1 second (`DEFAULT_TIMEOUT`).
+- **Key:** it is never printed. Without `SENTINEL_KEY` we use a random key, so the pseudonyms change in
+  every session.
+- **Errors:** Ctrl+C goes back to the menu and end of input (EOF) exits. `OSError` and `ValueError` show
+  their message instead of a traceback.
 
-**Baseline file**
+## 7. Known limitations
 
-- `true` and `false` are rejected with `ValueError`, although Python treats booleans as integers.
-- Port numbers are not checked against 1-65535, and host names are not validated. A malformed name
-  such as `a..b` is accepted by `load_baseline` but raises an exception during the scan.
-- If a host appears twice in the file, only the last entry is used.
-
-**Banners**
-
-- Banners are not trustworthy: a service can send any text, so they do not prove its name or version.
-- Only one read of up to 1024 bytes is made, so a banner can be incomplete. Invalid UTF-8 bytes are
-  replaced.
-- Control characters inside a banner are not removed, and the menu prints them to the terminal.
-- Services that wait for the client to speak first, such as HTTP, appear without a banner.
-
-**Input checks and reports**
-
-- The timeout is not validated: `0` gives `error` for every port and a negative value raises
-  `ValueError`.
-- The menu does not validate input yet: an invalid value ends the program with a traceback.
-- Results are shown on screen only; reports are not saved yet.
+- **Closed ports on Windows:** the refusal only arrives after about 2 seconds (we measured 2.04 s). With a
+  shorter timeout, `scan_port` returns `filtered`. This is why `test_closed` and `test_scan_order` in
+  `tests/test_portscan.py` fail on Windows. The code is right and they should pass on Linux or WSL. Option 2
+  has the same problem, because its timeout is 1 second.
+- **TCP connect only:** no UDP or SYN scan.
+- **No concurrent scans:** ports are tested one at a time, so large scans are slow.
+- **No DNS step:** `expand_targets` does not resolve names. The system does it when connecting, and the
+  report does not show which address was used.
+- **Baseline hosts are not validated:** option 2 connects to whatever is in the file.
+- **Baseline ports are not checked against 1-65535:** `load_baseline` only requires integers.
+- **Banners are not trustworthy:** the text comes from the target, which can send anything.
+- **Error messages can show local paths:** the menu prints the exception text as it is.
+- **T2, T3 and T4 are not finished:** they depend on our colleagues.

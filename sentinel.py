@@ -49,7 +49,7 @@ def get_key():
     return os.urandom(32)
 
 
-##### HELPER FUNCTIONS 
+##### HELPER FUNCTIONS
 
 def ask_hosts():
     """Ask for hosts until the user types a valid specification."""
@@ -85,7 +85,7 @@ def ask_timeout():
 
 
 def ask_baseline():
-    """Ask for the baseline file until the user types a valid file""" 
+    """Ask for the baseline file until the user types a valid file"""
     while True:
         path = input("Baseline file (JSON): ")
         try:
@@ -102,7 +102,7 @@ def save_results(records, tool, state):
     print(f"Report saved to {path}")
 
 
-##### END HELPER FUNCTIONS 
+##### END HELPER FUNCTIONS
 
 
 def do_scan(state):
@@ -222,7 +222,7 @@ def main():
             break
         except (OSError, ValueError) as error:
             print(error)
-        
+
 
 
 if __name__ == "__main__":
