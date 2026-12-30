@@ -20,7 +20,22 @@ def parse_timestamp(line, year):
       (fractions of a second and time zone are ignored);
     - traditional syslog: 'Dec 11 14:03:21 ...' (uses the given year).
     """
-    raise NotImplementedError("TODO: parse_timestamp")
+
+    iso_match = ISO_RE.match(line) # .match so olha para o inicio da linha
+    syslog_match = SYSLOG_RE.match(line)
+    if iso_match:
+        try:
+            return datetime.strptime(iso_match.group(1), "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return None
+    if syslog_match:
+        new_syslog = f"{year} {syslog_match.group(1)}"
+        try:
+            return datetime.strptime(new_syslog, "%Y %b %d %H:%M:%S")
+        except ValueError:
+            return None
+
+    return None
 
 
 def parse_auth_line(line, year=None):
@@ -31,7 +46,15 @@ def parse_auth_line(line, year=None):
     'invalid user'), or None for any other line (including malformed lines).
     year is used for syslog timestamps (defaults to the current year).
     """
-    raise NotImplementedError("TODO: parse_auth_line")
+    if year is None:
+        year = datetime.now().year
+
+    timestamp = parse_timestamp(line, year)
+    failed_search = FAILED_RE.search(line)
+    if timestamp is None or not failed_search:
+        return None
+
+    return {"timestamp": timestamp, "user": failed_search.group("user"), "ip": failed_search.group("ip"), "port": int(failed_search.group("port"))}
 
 
 def parse_auth_log(path, year=None):
@@ -40,7 +63,14 @@ def parse_auth_log(path, year=None):
     Uses parse_auth_line for every line; other lines are ignored. Invalid
     UTF-8 bytes are replaced. Raise OSError if the file cannot be read.
     """
-    raise NotImplementedError("TODO: parse_auth_log")
+    events = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            event = parse_auth_line(line, year)
+            if event is not None:
+                events.append(event)
+
+    return events
 
 
 def detect_bruteforce(events, threshold=5, window=60):
