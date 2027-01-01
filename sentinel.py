@@ -102,6 +102,55 @@ def save_results(records, tool, state):
     print(f"Report saved to {path}")
 
 
+def ask_events():
+    """Ask for the authentication log file until its a valid file"""
+    while True:
+        path = input("Authentication log: ")
+        try:
+            return logwatch.parse_auth_log(path)
+        except OSError:
+            print("Can't read that file.")
+
+
+def ask_threshold():
+    """Ask for a threshold until it a valid value"""
+    while True:
+        try:
+            threshold = int(input("Alert when failures are more than: "))
+        except ValueError:
+            print("Threshold must be a whole number.")
+            continue
+
+        if threshold > 0:
+            return threshold
+        else:
+            print("Threshold must be positive.")
+
+
+def ask_window():
+    """Ask for a valid window of time in seconds"""
+    while True:
+        try:
+            window = int(input("Time window: "))
+        except ValueError:
+            print("Invalid value.")
+            continue
+
+        if window > 0:
+            return window
+        else:
+            print("Window must be positive.")
+
+
+def ask_alerts():
+    while True:
+        path = input("Suricata eve.json: ")
+        try:
+            return logwatch.parse_eve(path)
+        except OSError:
+            print("Can't read that file.")
+
+
 ##### END HELPER FUNCTIONS
 
 
@@ -147,22 +196,40 @@ def do_tls(state):
 
 
 def do_ssh(state):
-    events = logwatch.parse_auth_log(input("Authentication log: "))
-    threshold = int(input("Alert when failures are more than: "))
-    alerts = logwatch.detect_bruteforce(events, threshold, 60)
+    events = ask_events()
+    threshold = ask_threshold()
+    window = ask_window()
+    alerts = logwatch.detect_bruteforce(events, threshold, window)
     print(f"{len(events)} failed login(s); {len(alerts)} source(s) above the threshold.")
     for alert in alerts:
         print(f"  {alert['ip']}: {alert['attempts']} attempts between {alert['first']} and {alert['last']}")
-    # TODO: save the report
+    if alerts:
+        save_results(alerts, "ssh_log", state)
+    else:
+        print("No source above the threshold. No report saved.")
 
 
 def do_eve(state):
-    stats = logwatch.eve_stats(logwatch.parse_eve(input("Suricata eve.json: ")))
+    records_ip = []
+    records_sig = []
+    alerts = ask_alerts()
+    stats = logwatch.eve_stats(alerts)
     for ip, count in sorted(stats["by_src_ip"].items(), key=lambda kv: -kv[1]):
         print(f"  {ip:<40} {count}")
     for sig, count in sorted(stats["by_signature"].items(), key=lambda kv: -kv[1]):
         print(f"  {sig[:60]:<60} {count}")
-    # TODO: save the report
+
+    for ip, count in stats["by_src_ip"].items():
+        records_ip.append({"src_ip": ip, "count": count})
+
+    for sign, count in stats["by_signature"].items():
+        records_sig.append({"signature": sign, "count": count})
+
+    if alerts:
+        save_results(records_ip, "eve_src_ip", state)
+        save_results(records_sig, "eve_signature", state)
+    else:
+        print("No entries in log file. No report saved.")
 
 
 def do_baseline(state):

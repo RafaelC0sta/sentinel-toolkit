@@ -21,7 +21,7 @@ def parse_timestamp(line, year):
     - traditional syslog: 'Dec 11 14:03:21 ...' (uses the given year).
     """
 
-    iso_match = ISO_RE.match(line) # .match so olha para o inicio da linha
+    iso_match = ISO_RE.match(line) # .match only looks for the start of the line
     syslog_match = SYSLOG_RE.match(line)
     if iso_match:
         try:
