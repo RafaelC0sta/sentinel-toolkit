@@ -5,8 +5,7 @@ Team: Luka Lupasciuc and Rafael Costa
 Sentinel is a small Python security toolkit with a text menu. We built it for Phase 2 of the CERBERUS
 Eagle project, and it is meant for the students and trainers who work in that lab.
 
-**Use it only inside the project lab or against `127.0.0.1`.** Scanning other people's systems without
-authorisation may be a crime (Lei n.º 109/2009). The program does not check whether a target belongs to
+**Use only inside the project lab or against `127.0.0.1`.** The program does not check whether a target belongs to
 the lab.
 
 ## 1. Requirements and installation
@@ -91,9 +90,6 @@ The baseline is a JSON file with the ports that should be open on each host:
 The audit returns two lists per host: `unexpected_open` (open but not in the baseline) and
 `expected_but_closed` (in the baseline, tested, and not open).
 
-### T2 - TLS and service auditor (`tlsaudit.py`)
-
--
 
 ### T3 - Log analyser (`logwatch.py`)
 
@@ -130,10 +126,6 @@ work.
 | `eve_signature` | `signature`, `count` |
 
 The file names are `<tool>_<YYYYMMDD_HHMMSS>.json`, where `<tool>` is the name in the table.
-
-### T4 - File integrity monitor (`fim.py`)
-
--
 
 ### Shared helpers (`utils.py`)
 
