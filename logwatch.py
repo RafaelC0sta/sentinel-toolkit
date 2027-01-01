@@ -121,7 +121,7 @@ def parse_eve(path):
     malformed JSON and other event types are ignored.
     """
     alerts = []
-    with open(path, "r", errors="replace") as eve:
+    with open(path, "r", errors="replace", encoding="utf-8") as eve:
         for line in eve:
             line = line.strip()
             if not line:

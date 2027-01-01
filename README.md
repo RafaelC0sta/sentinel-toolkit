@@ -44,11 +44,14 @@ On Linux and macOS, use `python3` instead of `py` here and in the other commands
 |---|---|
 | 1 | Port scan: asks for target, ports and timeout |
 | 2 | Port audit: asks for a baseline file and ports |
-| 3 to 8 | T2, T3 and T4 (not implemented yet) |
+| 3 | TLS audit (T2, not implemented yet) |
+| 4 | SSH brute-force analysis: asks for a log file, threshold and window |
+| 5 | Suricata statistics: asks for an `eve.json` file |
+| 6 to 8 | File integrity (T4, not implemented yet) |
 | 9 | Turns pseudonymisation on or off in the saved reports |
 | 0 | Exit |
 
-Options 1 and 2 save a JSON report in `reports/`.
+Options 1, 2, 4 and 5 save JSON reports in `reports/`.
 
 ## 3. Tools
 
@@ -94,7 +97,30 @@ TODO (colega)
 
 ### T3 - Log analyser (`logwatch.py`)
 
-TODO (colega)
+Reads SSH authentication logs and looks for brute-force attempts. It also reads Suricata alerts from
+`eve.json` and counts them. The results are saved as JSON reports in `reports/`.
+
+**Option 4** asks for the log file, the threshold (`Alert when failures are more than`) and the time window
+in seconds. Both numbers must be whole and above 0. It shows each source above the threshold, with its IP,
+number of attempts and first and last timestamp.
+
+**Option 5** asks for `eve.json` and shows the alert counts by source IP and by signature.
+
+Two log formats are accepted:
+
+- traditional syslog, such as `Dec 11 14:03:21 ...`;
+- ISO 8601, such as `2026-12-11T14:03:21+00:00 ...`.
+
+Only `Failed password` and `Failed publickey` lines count, including `invalid user`. IPv4 and IPv6 both
+work.
+
+| Report | Fields |
+|---|---|
+| `ssh_log` | `ip`, `attempts`, `first`, `last` |
+| `eve_src_ip` | `src_ip`, `count` |
+| `eve_signature` | `signature`, `count` |
+
+The file names are `<tool>_<YYYYMMDD_HHMMSS>.json`, where `<tool>` is the name in the table.
 
 ### T4 - File integrity monitor (`fim.py`)
 
@@ -169,6 +195,30 @@ report does not:
 ]
 ```
 
+**Option 4**, with `tests/fixtures/auth.log`, threshold `5` and window `60`:
+
+```text
+29 failed login(s); 2 source(s) above the threshold.
+  192.0.2.44: 6 attempts between 2027-12-11T14:30:00 and 2027-12-11T14:31:00
+  203.0.113.50: 8 attempts between 2027-12-11T14:00:00 and 2027-12-11T14:00:28
+Report saved to reports\ssh_log_20270101_172859.json
+```
+
+The year is 2027 because the file uses syslog dates and we ran it in 2027 (see section 6).
+
+**Option 5**, with `tests/fixtures/eve.json`:
+
+```text
+  203.0.113.50                             5
+  10.0.0.99                                2
+  ET SCAN Potential SSH Scan                                   3
+  SENTINEL Possible SSH brute-force                            2
+  ET SCAN Suspicious inbound to mySQL port 3306                1
+  unknown                                                      1
+Report saved to reports\eve_src_ip_20270101_172859.json
+Report saved to reports\eve_signature_20270101_172859.json
+```
+
 ## 5. How to run the tests
 
 From the `sentinel` folder:
@@ -186,8 +236,9 @@ $env:PYTHONPATH="tests"
 py -m unittest tests.test_portscan -v
 ```
 
-For now, the T2, T3 and T4 tests fail with `NotImplementedError`. On Windows, `test_closed` and
-`test_scan_order` also fail (see section 7).
+The T3 tests (`tests/test_logwatch.py`) pass, like the `utils.py` tests and the T1 tests. For now, the T2
+and T4 tests fail with `NotImplementedError`. On Windows, `test_closed` and `test_scan_order` (T1) may also
+fail, because localhost takes about 2 seconds to refuse a connection (see section 7).
 
 ## 6. Decisions we made
 
@@ -205,6 +256,24 @@ For now, the T2, T3 and T4 tests fail with `NotImplementedError`. On Windows, `t
 - **Comparison:** only hosts in the baseline and ports we really tested count. `closed`, `filtered` and
   `error` all mean "not open".
 - **States:** only a refused connection is `closed`. A connection reset is `error`.
+
+**`logwatch.py`**
+
+- **Year:** syslog dates have no year, so we use the current one. A December log read in January gets the
+  new year, which is one year too late.
+- **Skipped lines:** lines that are not a failed login, have an invalid date or are broken JSON are ignored.
+  A file that is missing or cannot be read is an error.
+- **Threshold and window:** the alert needs more than N failures inside the window. The window is inclusive:
+  a difference exactly equal to it counts. We report the busiest window of each IP, or the first one if
+  there is a tie.
+- **Validation:** `detect_bruteforce` does not check `threshold` or `window`, `sentinel.py` does. The window
+  must be above 0; with a negative one the function raises `IndexError`.
+- **Wrong type:** `parse_auth_line` raises `TypeError` if the line is not text. Lines always come from a file.
+- **Unknown:** an alert with no `src_ip` or no signature, or where `alert` is not an object, counts as
+  `unknown`.
+- **Reports:** the SSH and Suricata reports are only saved if there are alerts.
+- **Pseudonymisation:** with option 9 on, only internal IPs in `ip`, `src_ip`, `host` and `dest_ip` are
+  replaced. Public IPs and signatures stay the same. Only the saved file changes, not the screen.
 
 **`utils.py`**
 
@@ -244,4 +313,9 @@ For now, the T2, T3 and T4 tests fail with `NotImplementedError`. On Windows, `t
 - **Baseline ports are not checked against 1-65535:** `load_baseline` only requires integers.
 - **Banners are not trustworthy:** the text comes from the target, which can send anything.
 - **Error messages can show local paths:** the menu prints the exception text as it is.
-- **T2, T3 and T4 are not finished:** they depend on our colleagues.
+- **Syslog year:** the current year is assumed (see section 6).
+- **One log at a time:** each run reads one file, line by line. Brute force spread over several IPs is not
+  detected.
+- **Screen output is not trustworthy:** signatures and IPs come from the file.
+- **T2 (`tlsaudit.py`) and T4 (`fim.py`) were not implemented by us:** options 3, 6, 7 and 8 depend on our
+  colleagues (TODO).
