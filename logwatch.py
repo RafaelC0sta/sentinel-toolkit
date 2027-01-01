@@ -82,7 +82,36 @@ def detect_bruteforce(events, threshold=5, window=60):
     busiest window has more than threshold failures ('first'/'last' are the
     timestamps of that window, as ISO text).
     """
-    raise NotImplementedError("TODO: detect_bruteforce")
+    alerts = []
+    ip_list = {}
+
+    for event in events:
+        ip = event["ip"]
+        ip_list.setdefault(ip, []).append(event["timestamp"])
+
+    for times in ip_list.values():
+        times.sort()
+
+    for ip in sorted(ip_list):
+        times = ip_list[ip]
+        best_count = 0
+        best_first = None
+        best_last = None
+        first = 0
+
+        for last in range(len(times)):
+            while (times[last] - times[first]).total_seconds() > window:
+                first += 1
+            count = last - first + 1
+            if count > best_count:
+                best_count = count
+                best_first = times[first]
+                best_last = times[last]
+
+        if best_count > threshold:
+            alerts.append({"ip": ip, "attempts": best_count, "first": best_first.isoformat(), "last": best_last.isoformat()})
+
+    return alerts
 
 
 def parse_eve(path):
@@ -107,7 +136,6 @@ def parse_eve(path):
 
     return alerts
 
-  
 
 def eve_stats(alerts):
     """Count alerts per source IP and per signature.
@@ -120,11 +148,15 @@ def eve_stats(alerts):
 
     for alert in alerts:
         src_ip = alert.get("src_ip", "unknown")
-        signature = alert.get("alert", {}).get("signature", "unknown")
+
+        alert_info = alert.get("alert")
+        if isinstance(alert_info, dict):
+            signature = alert.get("alert", {}).get("signature", "unknown")
+        else:
+            signature = "unknown"
 
         by_src_ip[src_ip] = by_src_ip.get(src_ip, 0) + 1
         by_signature[signature] = by_signature.get(signature, 0) + 1
 
     return {"by_src_ip": by_src_ip, "by_signature": by_signature}
-        
-        
+
