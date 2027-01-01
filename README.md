@@ -93,7 +93,7 @@ The audit returns two lists per host: `unexpected_open` (open but not in the bas
 
 ### T2 - TLS and service auditor (`tlsaudit.py`)
 
-TODO (colega)
+-
 
 ### T3 - Log analyser (`logwatch.py`)
 
@@ -124,7 +124,7 @@ The file names are `<tool>_<YYYYMMDD_HHMMSS>.json`, where `<tool>` is the name i
 
 ### T4 - File integrity monitor (`fim.py`)
 
-TODO (colega)
+-
 
 ### Shared helpers (`utils.py`)
 
@@ -150,7 +150,7 @@ py -m http.server 8000 --bind 127.0.0.1
 
 ```text
 Scanning 1 host(s) x 2 port(s)...
-  127.0.0.1:8000 open  
+  127.0.0.1:8000 open
 1 open port(s).
 Report saved to reports\portscan_scan_20261230_105946.json
 ```
