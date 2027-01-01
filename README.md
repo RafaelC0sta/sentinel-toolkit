@@ -44,10 +44,10 @@ On Linux and macOS, use `python3` instead of `py` here and in the other commands
 |---|---|
 | 1 | Port scan: asks for target, ports and timeout |
 | 2 | Port audit: asks for a baseline file and ports |
-| 3 | TLS audit (T2, not implemented yet) |
+| 3 | TLS audit |
 | 4 | SSH brute-force analysis: asks for a log file, threshold and window |
 | 5 | Suricata statistics: asks for an `eve.json` file |
-| 6 to 8 | File integrity (T4, not implemented yet) |
+| 6 to 8 | File integrity |
 | 9 | Turns pseudonymisation on or off in the saved reports |
 | 0 | Exit |
 
@@ -99,6 +99,15 @@ The audit returns two lists per host: `unexpected_open` (open but not in the bas
 
 Reads SSH authentication logs and looks for brute-force attempts. It also reads Suricata alerts from
 `eve.json` and counts them. The results are saved as JSON reports in `reports/`.
+
+| Function | What it does |
+|---|---|
+| `parse_timestamp` | Reads the date at the start of a log line |
+| `parse_auth_line` | Extracts date, user, IP and port from a failed login line |
+| `parse_auth_log` | Reads a log file and returns the failed logins |
+| `detect_bruteforce` | Finds the IPs with more failures than the threshold inside the window |
+| `parse_eve` | Reads `eve.json` and keeps only the alerts |
+| `eve_stats` | Counts the alerts by source IP and by signature |
 
 **Option 4** asks for the log file, the threshold (`Alert when failures are more than`) and the time window
 in seconds. Both numbers must be whole and above 0. It shows each source above the threshold, with its IP,
