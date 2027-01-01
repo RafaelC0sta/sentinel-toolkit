@@ -115,4 +115,16 @@ def eve_stats(alerts):
     Return {'by_src_ip': {ip: count}, 'by_signature': {signature: count}}.
     Alerts without src_ip or alert.signature are counted under 'unknown'.
     """
-    raise NotImplementedError("TODO: eve_stats")
+    by_src_ip = {}
+    by_signature = {}
+
+    for alert in alerts:
+        src_ip = alert.get("src_ip", "unknown")
+        signature = alert.get("alert", {}).get("signature", "unknown")
+
+        by_src_ip[src_ip] = by_src_ip.get(src_ip, 0) + 1
+        by_signature[signature] = by_signature.get(signature, 0) + 1
+
+    return {"by_src_ip": by_src_ip, "by_signature": by_signature}
+        
+        
