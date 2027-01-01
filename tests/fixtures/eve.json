@@ -3,7 +3,7 @@
 {"timestamp": "2026-12-11T14:00:10.000000+0000", "event_type": "flow", "src_ip": "10.0.0.20", "dest_ip": "10.0.0.10"}
 {"timestamp": "2026-12-11T14:00:02.000000+0000", "flow_id": 102, "event_type": "alert", "src_ip": "203.0.113.50", "src_port": 40000, "dest_ip": "10.0.0.10", "dest_port": 22, "proto": "TCP", "alert": {"signature_id": 2001219, "rev": 1, "severity": 2, "category": "Attempted Information Leak", "signature": "ET SCAN Potential SSH Scan"}}
 {"timestamp": "2026-12-11T14:00:11.000000+0000", "event_type": "dns", "src_ip": "10.0.0.21", "dns": {"rrname": "cerberus.local"}}
-{"timestamp": "2026-12-11T14:00:12", "event_type": "alert", "src_ip": "10.0.0.66"}
+{"timestamp": "2026-12-11T14:00:12", "event_type": "alert", "src_ip": "10.0.0.66"
 
 {"timestamp": "2026-12-11T14:00:03.000000+0000", "flow_id": 103, "event_type": "alert", "src_ip": "203.0.113.50", "src_port": 40000, "dest_ip": "10.0.0.10", "dest_port": 22, "proto": "TCP", "alert": {"signature_id": 9000001, "rev": 1, "severity": 2, "category": "Attempted Information Leak", "signature": "SENTINEL Possible SSH brute-force"}}
 {"timestamp": "2026-12-11T14:00:04.000000+0000", "flow_id": 104, "event_type": "alert", "src_ip": "203.0.113.50", "src_port": 40000, "dest_ip": "10.0.0.10", "dest_port": 22, "proto": "TCP", "alert": {"signature_id": 9000001, "rev": 1, "severity": 2, "category": "Attempted Information Leak", "signature": "SENTINEL Possible SSH brute-force"}}

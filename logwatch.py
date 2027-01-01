@@ -91,8 +91,23 @@ def parse_eve(path):
     Return the list of objects whose 'event_type' is 'alert'. Empty lines,
     malformed JSON and other event types are ignored.
     """
-    raise NotImplementedError("TODO: parse_eve")
+    alerts = []
+    with open(path, "r", errors="replace") as eve:
+        for line in eve:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                json_obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(json_obj, dict):
+                if json_obj.get("event_type") == "alert":
+                    alerts.append(json_obj)
 
+    return alerts
+
+  
 
 def eve_stats(alerts):
     """Count alerts per source IP and per signature.
